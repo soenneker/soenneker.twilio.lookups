@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Soenneker.Extensions.Task;
 using Soenneker.Twilio.OpenApiClient;
+using Soenneker.Twilio.OpenApiClient.Twilio_lookups_v1.V1.PhoneNumbers.Item;
 
 namespace Soenneker.Twilio.Lookups;
 
@@ -28,19 +29,22 @@ public sealed class TwilioLookupsUtil : ITwilioLookupsUtil
 
         var rawUrl = $"{_lookupsBaseUrl}{Uri.EscapeDataString(phoneNumber)}";
 
-        return await client.Twilio_lookups_v1
-            .V1
-            .PhoneNumbers[phoneNumber]
-            .WithUrl(rawUrl)
-            .GetAsync(config =>
-            {
-                config.QueryParameters = new()
-                {
-                    AddOns = addOns,
-                    AddOnsData = addOnsData,
-                    CountryCode = countryCode,
-                    Type = types
-                };
-            }, cancellationToken).NoSync();
+        var endpoint = client.Twilio_lookups_v1.V1.PhoneNumbers[phoneNumber].WithUrl(rawUrl);
+        if (types is null && addOns is null && countryCode is null && addOnsData is null)
+            return await endpoint.GetAsync(cancellationToken: cancellationToken).NoSync();
+
+        return await GetFiltered(endpoint, types, addOns, countryCode, addOnsData, cancellationToken).NoSync();
+    }
+
+    private static Task<LookupsV1PhoneNumber?> GetFiltered(WithPhoneNumberItemRequestBuilder endpoint, string[]? types,
+        string[]? addOns, string? countryCode, string? addOnsData, CancellationToken cancellationToken)
+    {
+        return endpoint.GetAsync(config =>
+        {
+            config.QueryParameters.AddOns = addOns;
+            config.QueryParameters.AddOnsData = addOnsData;
+            config.QueryParameters.CountryCode = countryCode;
+            config.QueryParameters.Type = types;
+        }, cancellationToken);
     }
 }
